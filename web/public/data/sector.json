@@ -1,0 +1,12 @@
+{
+  "stations": [
+    { "id": "A", "latitude": 46.9231944, "longitude": -121.9351389 },
+    { "id": "Relay", "latitude": 46.89375, "longitude": -121.8515278 },
+    { "id": "B", "latitude": 46.9220833, "longitude": -121.8254167 }
+  ],
+  "links": [
+    { "from": "A", "to": "B", "offline": false },
+    { "from": "A", "to": "Relay", "offline": false },
+    { "from": "Relay", "to": "B", "offline": false }
+  ]
+}

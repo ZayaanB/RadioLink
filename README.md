@@ -1,4 +1,43 @@
 # RadioLink
-Here's my custom radio communication stack and radio signal processing engine
 
-[Project specification](radiolink-project-spec.md) · [Approved Home dashboard UI reference](docs/dashboard-home-v3.png)
+An offline radio watch dashboard for two operators using CT23-GF1 handhelds.
+
+[Project specification](radiolink-project-spec.md) · [Approved Home UI reference](docs/dashboard-home-v3.png)
+
+## Run the dashboard
+
+Use Node.js, npm and Python 3. Install dependencies once, then run locally.
+
+```sh
+npm ci --prefix web
+npm run build --prefix web
+npm start --prefix web
+```
+
+Open [127.0.0.1:8080](http://127.0.0.1:8080/). The build checks TypeScript and bundles the UI, fonts and icons. The server only serves local files. No network connection is needed after installation.
+
+## Prototype
+
+- Select a station or channel to filter the radio log. Open A-17 and switch between the original request and the read-back. Play either side in Raw or Cleaned mode.
+- Search transcripts and use Save or Pin to add sample entries to the archive. These flags persist in the current browser. The displayed retention periods are design targets.
+- Record requests microphone permission only when clicked. Stop to review the local clip. It stays in memory until reload. The prototype never controls a radio or sends audio to another computer.
+
+The calls use synthetic speech generated with FFmpeg and Flite. The received versions use band-limited audio and simulated noise. The cleaned versions use offline denoising. Transcripts and contact times are sample data. The C++ services, peer sync, live transcription and retention engine are planned.
+
+## Terrain
+
+The browser draws terrain from local elevation samples. Scroll or pinch to zoom from 1× to 8×. Drag to pan. Click the zoom value to fit the sector. With the map focused, use the arrow keys, +, − and Home.
+
+Choose **+ Station** or **+ Relay**, then click or tap a location. A marker is saved immediately. Edit its name and select **Save**. Select a marker on the map or in the roster to move it. Only custom markers can be renamed or removed. Escape cancels placement when the map has focus.
+
+Edits stay in the current browser. The [default scenario](web/public/data/sector.json) defines the initial stations and links. Moving a linked marker updates the route. The [project specification](radiolink-project-spec.md#terrain) records the USGS source and crop.
+
+### Simulate outages
+
+Choose **+ Link** and select two markers on the map or in the roster. Open **Routes** to choose endpoints, edit antenna heights, disable a link or site, or unlink sites. The router chooses the shortest total distance across clear, available links. Ties favor fewer hops, then station IDs. Green shows the selected path, gray a clear link, amber a terrain obstruction and red an outage.
+
+In the bundled scenario, the direct Outpost A–B link is terrain-blocked. Disable Relay to see **No route**. **Restore all** clears simulated outages and preserves your links and heights. Moving a site or changing its antenna height recalculates the paths. Saved station positions override the bundled defaults.
+
+The [line-of-sight calculation](web/src/sight.ts) samples the same elevation grid as the map, interpolates between cell centers and accounts for Earth curvature. Antennas default to 1.5 m above ground. This is a geometric estimate. The grid omits vegetation and buildings, and the model excludes radio range, diffraction and interference. Run the routing tests with `node web/tests/routing.test.mjs` on Node.js 24.
+
+To regenerate the elevation grid with Pillow and NumPy, download the source GeoTIFF and run `python3 web/tools/terrain.py USGS_1_n47w122.tif`. The source used for the bundled grid has SHA-256 `4aa4673c9cfc33139c020462c06700c5b7fb2bfd7e4c2cbb39c2287a5a98df3e`.
