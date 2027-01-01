@@ -1,134 +1,127 @@
-# RadioLink — Offline Radio Dispatch Log, Network Simulator and Voice Debugger
+# RadioLink — Wasteland Communications Network
 
-**Version:** 3.0
-**Date:** 31/12/2026
-**Status:** Developing
+**Version:** 4.0
+**Date:** 01/01/2027
+**Status:** Dashboard prototype available. C++ services and live radio verification pending.
 **Owner:** Zayaan B.
 **Equipment:** Ubuntu Linux, C++20, laptop, optional second PC, two Pofung CT23-GF1 FRS handheld radios
 
-## 1. Executive summary
+## 1. Mission and scope
 
-Build three C++20 tools in one repository. The **offline dispatch log** is the main application. It helps two operators track spoken requests, read-backs and corrections when the computers cannot communicate. Each operator can save a request locally and see what still needs confirmation.
+Two outposts run a radio watch after the network goes down. The CT23-GF1 radios carry the conversation. Outpost A speaks a request, Outpost B reads it back and the operators resolve any discrepancy. Each station logs the exchange locally and tracks check-ins. The computers exchange records and consented audio after reconnecting.
 
-The **network simulator** runs the same synchronization code as the dispatch log. It introduces failures, records the sequence of events and reduces a reproducible bug to a short test case.
+**Available now** — The [TypeScript dashboard](web/) runs with synthetic speech, a real elevation map and simulated stations. It supports editable links, outage simulation, alternate routing, filtering, transcript search, playback, local bookmarks and pins, and temporary microphone clips. The [README](README.md) describes how to run it and its limits.
 
-The **two-ended voice debugger** compares what the speaker said with what the listener heard. It can open recordings linked to a dispatch entry or analyze a standalone pair of WAV files. The operator decides whether a read-back is correct.
+**Target** — Three C++20 tools in one repository. Dispatch serves the dashboard and owns storage and sync. The simulator exercises production sync and fictional relay scenarios. The voice debugger compares the speaker's original utterance with its received copy. All three must work on one laptop with fixtures.
 
-## 2. Objectives and non-goals
+Use local assets and CPU processing. No cloud, CDN, paid services, additional hardware or internet at runtime. Only manual voice goes over FRS. The system cannot verify fulfillment, measure RF strength or guarantee emergency reliability.
 
-### Objectives
+## 2. Dashboard and appearance
 
-- Record a request, its spoken read-back and any corrections using a short request ID. Recover committed entries after an app crash.
-- Exchange logs over a local network once connectivity returns. Retrying a transfer must preserve every valid event without duplicating entries.
-- Preserve conflicting corrections and show operators which requests need review.
-- Reproduce and minimize synchronization failures on one laptop. Replay saved voice comparisons offline.
-- Demonstrate all three tools with fixtures. Use the existing laptop, PC and radios for the live trial after the hardware checks in section 3.
+### Home — radio watch
 
-### Non-goals
+Home is the default screen at both outposts. Keep the active call visible while the operator checks the map, reviews a log entry or plays an earlier recording. The Logs, Recordings, Transcripts and Archive tabs expand the same data with search, filters and history.
 
-- No custom transmitting hardware, RF power changes, external antenna modifications, frequency unlocking, or interception of private third-party traffic.
-- No claim of software-defined RF reception: these radios expose ordinary demodulated audio at best, not confirmed raw IQ or RSSI.
-- No automated radio transmissions, radio control or digital data over FRS. Use ordinary speech and manual push-to-talk.
-- No mandatory GPU, cloud service, paid subscription, or extra hardware purchase.
-- No emergency-grade reliability claims. The log is a local record of operator actions. It cannot confirm that a request was fulfilled.
+| Home area | What the operator sees and does |
+|---|---|
+| Watch controls | Show the local call sign, channel, microphone selector, input level, elapsed time, record/stop controls and active request ID. Display the next check-in, last reported contact and LAN sync state separately. |
+| Stations and channels | List each station's call sign, assigned channel, last contact, next check-in and reported status. Mark simulated relays. Show the current watch channel and backup assignments. Selecting a channel filters the log. The operator sets the physical radio manually. |
+| Central sector map | Show fictional outposts and a simulated relay on real terrain. Support bounded pan, 1×–8× zoom, fit-to-sector and explicit placement of stations and relays. Save edits locally and redraw linked routes when a marker moves. Select a station to filter the log or an incident to highlight its participants. Show simulated routes and outages with a visible legend. |
+| Radio log and incident board | Show the latest calls, missed check-ins, disputes and corrections with time, station, channel and request ID. Filter by station, channel, request or status. Open an incident to see its full history and any pending read-backs. |
+| Transmission review | Show the selected utterance and its transcript. Flag uncertain words and possible gaps. Correct the text, mark a disputed reply or confirm the reviewed version. Play either aligned waveform at the same point in the call. Switch between **Raw** and **Cleaned** audio. |
+| Today's recordings | List locally available clips from the current day, newest first. Show time, station, duration and playback controls. Mark missing, pending and expired clips clearly. |
+| Transcripts · Last 7 days | Show recent text with date, call sign, channel and a searchable excerpt. Open the full exchange, including corrections. Show missed calls since the last check-in and gaps in retained history. |
+| Archive and replay | Show storage use, pinned space, oldest retained content and upcoming expiry. Open saved transmissions or step through a replay with the map, messages, alerts and waveforms. Show what each station knew at each step. |
+
+A missed check-in means no response was logged by the deadline. Show who reported contact and when. A station can hear the radio while LAN sync is offline. Label operator reports, recorded observations and simulations separately.
+
+**Save** bookmarks the exchange locally. **Pin audio** and **Pin text** protect the selected content independently. A bookmark survives expiry as an incident reference. Show unavailable content explicitly.
+
+Use capture time in the station's displayed time zone. Today starts at local midnight. Last 7 days includes today and the six preceding calendar days. These filters leave retention unchanged. Older retained and pinned items remain searchable.
+
+### Appearance
+
+[Approved Home dashboard UI reference](docs/dashboard-home-v3.png)
+
+Apply the reference across tabs. Use smooth matte black (#080B0A), graphite panels (#121715), thin dividers, condensed headings, cool off-white text and monospace IDs and times. Use green for controls and routes, bright green for audio, red for recording, disputes and connection loss. Pair color with text.
+
+Place radio controls above the station roster, central map and log, and transmission review. Put daily recordings and seven-day transcripts below, with storage in the footer. Stack panels on narrow screens. Keep recording controls visible. Support quiet shifts, missing clips and expired content.
+
+### Terrain
+
+The [terrain extractor](web/tools/terrain.py) crops the USGS 3DEP 1 arc-second bare-earth elevation tile n47w122 (NAD83) around Mount Rainier. It exports a 1,600 × 600 grid of [elevations](web/public/data/elevation.bin) rounded to whole metres, with [geographic bounds](web/public/data/terrain.json). The [browser renderer](web/src/terrain.ts) computes hillshade and 100 m contours below 2,100 m from those samples. The [scenario](web/public/data/sector.json) supplies fictional station coordinates and links. These overlays do not represent measured coverage.
+
+[USGS data description](https://data.usgs.gov/datacatalog/data/USGS%3A35f9c4d4-b113-4c8d-8691-47c428c29a5b) · [Source GeoTIFF](https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/n47w122/USGS_1_n47w122.tif)
 
 ## 3. Hardware and regulatory boundary
 
-### Radio use and certification
-
-The manufacturer's declaration of similarity identifies the CT23-GF1 as electrically identical to the MP23. ISED's Radio Equipment List (REL) confirms **25962-MP23** (HVIN **MP23**) and lists only **11K0F3E** (FM voice) for both frequency ranges. The reported number `259662-MP23` has an extra `6`. Check the printed labels before relying on the MP23 record. The listing provides no evidence of certification for digital text emissions.
-
-The manual identifies USB-C as the charging port. With both radios connected, Ubuntu showed no identifiable radio USB, serial or audio interface. PipeWire listed a 48 kHz laptop microphone input. No audio was recorded or transmitted during these checks.
+The manufacturer identifies CT23-GF1 as electrically equivalent to MP23. The ISED listing for **25962-MP23** (HVIN MP23) shows **11K0F3E** FM voice. USB-C is documented for charging. Ubuntu detected no radio USB, serial or audio interface. PipeWire listed a 48 kHz microphone input.
 
 **Hardware gate H0 (unit verification pending):**
 
 1. Photograph both labels and record the model, visible revision and IC/ISED number. Match each unit to the REL entry before any on-air test. If a label differs, resolve the discrepancy with the supplier or ISED first.
 2. Confirm the manual and test basic voice communication after certification checks. Use a clear shared channel, brief transmissions and consenting participants.
-3. Place the PC microphone near the operator at Radio A and the laptop microphone near Radio B's speaker in a separate room. Record a quiet baseline and note device, gain, distance and automatic microphone processing.
-4. Start both recordings before the call. Have the first operator speak the request ID and a short request. Have the second operator repeat both. Log the read-back and any discrepancy. Record a corrected reply if needed.
-5. For the two-ended comparison, pair the original speech and its received copy by request ID, utterance ID and role. A spoken read-back is a separate utterance. If only one computer is available, run two local stations with fixtures and use a single microphone clip for the dispatch demo.
+3. Put the PC and Radio A in one room and the laptop and Radio B in another. Position each microphone to capture both the local operator and the local radio speaker. Record a quiet baseline. Log device, gain, placement and automatic microphone processing.
+4. Disconnect the computers. Start recording on each station before the call. Each operator uses manual push-to-talk and leaves a pause for the reply. Keep the radio speaker audible to the microphone and avoid clipping. The dashboard shows microphone activity only.
+5. Mark the request, first read-back and corrected reply as distinct utterances. For each utterance, pair the local speaker's recording with its received copy at the other station. The direction reverses for a read-back. Never compare the request waveform against the reply as if they were the same speech.
+6. Reconnect and exchange the consented clips. If only one computer is available, use a single microphone for the local log and paired fixtures for comparison. Label the fixture demo separately from the two-room trial.
 
-Use the radios for manual speech only. All log and recording transfers take place between computers. The spoken read-back is a human confirmation step. See RSS-210 Annex E for Canadian FRS requirements.
+Use unmodified radios, manual push-to-talk and original test speech with consenting participants. No radio control, automated transmissions, digital data over FRS, interception or recording of strangers. Use computer microphones only. All sync uses LAN or file bundles.
 
-Keep one radio unmodified as a reference and for ordinary use. Do not record strangers' communications; use original test speech and consenting participants. Weather reception is optional and not required.
+[ISED RSS-210 Annex E](https://ised-isde.canada.ca/site/spectrum-management-telecommunications/en/devices-and-equipment/radio-equipment-standards/radio-standards-specifications-rss/rss-210-licence-exempt-radio-apparatus-category-i-equipment) · [Radio Equipment List](https://ised-isde.canada.ca/site/certification-engineering-bureau/en/wireless-program/radio-equipment-list-rel) · [Equipment search](https://sms-sgs.ic.gc.ca/equipmentSearch/searchRadioEquipments?lang=en) · [Manufacturer exhibits](https://electric.garden/po-fung-electronic-hk-internatonal-group-2ajgm/frs-two-way-radio-mp23) · [CT23-GF1 manual](https://cdn.shopify.com/s/files/1/2779/0566/files/CT23-GF1.pdf?v=1759982129)
 
-References:
-- ISED RSS-210, Annex E: https://ised-isde.canada.ca/site/spectrum-management-telecommunications/en/devices-and-equipment/radio-equipment-standards/radio-standards-specifications-rss/rss-210-licence-exempt-radio-apparatus-category-i-equipment
-- ISED REL: https://ised-isde.canada.ca/site/certification-engineering-bureau/en/wireless-program/radio-equipment-list-rel
-- ISED equipment search (search certification number 25962-MP23, then open HVIN MP23): https://sms-sgs.ic.gc.ca/equipmentSearch/searchRadioEquipments?lang=en
-- Manufacturer's declaration of similarity and label exhibit: https://electric.garden/po-fung-electronic-hk-internatonal-group-2ajgm/frs-two-way-radio-mp23
-- CT23-GF1 owner's manual: https://cdn.shopify.com/s/files/1/2779/0566/files/CT23-GF1.pdf?v=1759982129
-- Canadian product listing: https://baofengradio.ca/products/ydc-tech-pofung-ct23-gf1-walkie-talkie-frs-handheld-rechargeable-2-way-radio-22-channel-vox-two-way-radios2-pack-noaa-built-in
-- Manual index: https://baofengradio.ca/pages/support-download
+## 4. Architecture and dependencies
 
-## 4. Architecture
+- Each dispatch instance owns a SQLite database and attachment directory. Serve the locally bundled dashboard via HTTP and WebSocket on loopback. Enable the LAN peer listener separately. Keep operator confirmation independent of voice analysis.
+- Use C++20, CMake, GCC or Clang, SQLite with foreign keys and FTS5, PortAudio, PCM WAV, FFTW or equivalent, Opus and a local speech model such as whisper.cpp. Verify versions, licenses and offline model availability before adoption.
+- Use RAII, bounded queues, an injectable clock and transport, and isolated simulator databases. Use CTest with Catch2 or GoogleTest and separate ASan, UBSan and TSan builds. Python may prepare map assets and benchmarks.
 
-```mermaid
-flowchart LR
-    A[Dispatch station A] --> D[Shared dispatch and sync libraries]
-    B[Dispatch station B] --> D
-    D --> L[Separate local SQLite databases]
-    D --> N[Local network transport]
-    S[Network simulator] --> D
-    S --> T[Fault trace and minimized test]
-    A --> C[Optional microphone clips]
-    B --> C
-    C --> V[Voice debugger]
-    W[Standalone WAV pair] --> V
-    V --> O[Timeline and matched clips]
-    V --> R[Offline replay]
-    T --> R
-```
-
-Build three independent executables. Each station owns its own database and recording directory. The simulator uses isolated test databases and a virtual network. It shares production event validation, merge and retry logic. The voice debugger reads clips and writes diagnostics separately from the dispatch history.
-
-| Component | Responsibilities |
-|---|---|
-| dispatch | Interactive operator workflow, pending requests, corrections and review |
-| store | SQLite transactions, event history and attachment metadata |
-| sync | Peer exchange, validation, retry, deduplication and conflict handling |
-| simulator | Virtual clock, fault injection, invariant checks and trace reduction |
-| audio | Microphone capture, bounded queues, WAV storage and recovery |
-| voice-debugger | Paired recordings, alignment, uncertainty, timelines and excerpts |
-| replay | Versioned manifests, trace playback and divergence reports |
-
-## 5. Proposed technology choices
-
-- C++20, CMake with GNU Make or Ninja, GCC or Clang; Linux first.
-- SQLite for local transactions and durable event history. Enable foreign keys and document journal and durability settings.
-- Python 3 for plots and experiment orchestration only; core data path in C++.
-- PortAudio for live capture, libsndfile or a small verified PCM WAV implementation, FFTW or an equivalent FFT library for spectral analysis.
-- Catch2 or GoogleTest; CTest; sanitizers (ASan, UBSan, TSan in separate builds).
-- Use standard library RAII, std::span, chrono, jthread and bounded queues. Use an injectable clock and transport for synchronization tests.
-- Keep processing local and CPU-only. Document how to run the fixture demo without a microphone.
-
-Codex must check installed versions and document dependencies; do not assume the latest version or introduce a package manager without justification.
-
-## 6. Offline dispatch log
+## 5. Radio dispatch and offline log
 
 ### Operator workflow
 
-1. Start a session with two named stations. Assign distinct station prefixes. Create a short spoken request ID such as A-17 and save the request before announcing it. Use the prefix and a persistent per-station request counter scoped to the session.
-2. The other operator enters the same ID, records what they heard and reads it back over the radio. Either station can attach a clip. The log remains usable with text alone.
-3. The originator compares the read-back with the request. A mismatch leaves the request disputed. A corrected read-back and explicit confirmation close it. Keep the original request, incorrect reply and correction visible.
-4. Show open, disputed and confirmed requests, pending transfers and last successful synchronization. A disconnected station shows only its local knowledge.
+1. Start a watch with two call signs, distinct station prefixes and a scheduled check-in. Record actual calls and missed check-ins as separate events.
+2. Save a request before announcing it. Generate a short spoken ID such as A-17 from the station prefix and a persistent session counter. The other operator logs that ID, records what they heard and reads it back. If capture fails, allow a manual entry.
+3. The originator marks a mismatch as disputed. A corrected reply and explicit confirmation close it. Keep the original request, incorrect reply and correction visible. Confirmation records agreement about the message, not fulfillment.
 
 ### Storage and recovery
 
-- Use a session ID and spoken request ID to identify an exchange. Give each event a stable unique ID, station ID, per-station sequence, type, payload and references to the events it answers or corrects. Keep the station counter durable across restarts. Never merge requests by speech similarity or wall-clock time.
-- Append events and update the local view in one SQLite transaction. Acknowledge a save only after commit. Rebuild the view from history and verify it matches the stored view. Store timestamps for display only.
-- Save microphone clips as temporary files. Finalize and validate the WAV before publishing it as available. On restart, flag incomplete recordings and reconcile files with their metadata. Keep requests accessible while clips are missing.
-- Identify clips by ID, utterance, role, size and checksum. Store recordings locally by default. Exchange audio only with participant consent. Never put private recordings in fixtures or version control.
+- Identify exchanges by session and spoken request ID. Events carry a unique ID, station, durable station sequence, type, payload and dependencies. Never merge by speech similarity or clock time.
+- Commit events and materialized views together before acknowledging. Rebuild views from history. Order by dependencies, using timestamps for display and reminders.
+- Save microphone clips as temporary files. Finalize and validate each clip before publishing it atomically. On restart, flag incomplete recordings and reconcile files with their metadata. Keep requests accessible while clips are missing.
+- Identify clips by session, request, utterance, station, role, size and checksum. Store locally by default. Require participant consent for transfer. Keep private recordings out of fixtures and version control.
+
+### Retention and search
+
+| Content | Default retention | Pin behavior |
+|---|---|---|
+| Original and enhanced audio | 24 hours from capture | Pin audio independently of the transcript |
+| Machine transcript and human corrections | 30 days from capture | Pin the transcript independently of audio |
+
+Pins last until removed. Unpinning restores the original expiry time. If that time has passed, expire the content immediately. A new import, replay or correction must not restart the clock. Use SQLite FTS5 for local transcript search. Remove expired content from search results and show its absence in the missed-call inbox and replay.
+
+Keep durable event IDs, dependencies, status and expiry markers separate from expiring speech, transcripts and excerpts. Apply the same policy to derived files and cached playback. Show retained calls since the last check-in, with a notice when earlier content has expired.
+
+Run cleanup on startup and periodically using an injectable UTC clock. Commit expiry metadata and search index changes together. Queue file deletion for recovery after crashes. Protect active playback and transfers until they finish, then retry deletion. Reject new playback of expired clips. Document local session removal, backup and export limitations. Do not claim forensic erasure.
 
 ### Two-way synchronization
 
-- Start with versioned event bundles for export and import. Then use the same merge logic over a trusted local network with explicitly configured peers. No internet service is required. Validate session, station, schema, sizes and references before accepting data. Open a listener only when the operator explicitly selects a local address and port.
+- Start with versioned bundles, then use the same merge logic on a trusted LAN. Require explicit peer and listener configuration. Validate session, station, schema, sizes and references.
 - Exchange missing events in both directions. Commit a validated batch before acknowledging it. Retry interrupted transfers using stable event IDs. An identical event is a no-op. Reject an ID reused with different content. Hold events with missing dependencies until their prerequisites arrive.
 - Preserve concurrent corrections as separate branches. Flag the conflict until a resolution explicitly references both branches. A confirmation applies only to the version reviewed. A later competing correction reopens review.
 - Transfer clips independently of the event log. Verify size and checksum before publishing a completed file. Retry missing clips after interruption. A failed transfer must leave the previous valid recording intact.
+- Sync deletion markers with event history. A known deletion wins over a stale copy or a concurrent pin. Keep a pin that was applied before expiry unless a deletion has already committed elsewhere. Show the conflict and never recreate deleted content. Apply expiry checks on import and before publishing a transfer.
 - Once both stations have the same events, they must show the same requests, history and review status regardless of import order. Document the two-station trust model and the limits of recovery from disk loss.
 
-## 7. Network simulator and deterministic replay
+## 6. Network simulator and deterministic replay
+
+### Simulate a relay outage
+
+Start with two settlements and one simulated relay. Connect sites with bidirectional links. Estimate line of sight using the local elevation grid, bilinear interpolation at half-cell intervals or finer, antenna height above ground and Earth curvature. Default to 1.5 m for handhelds. Recalculate after site moves and height changes. Show distance and terrain obstruction for each link.
+
+Exclude terrain-blocked links, disabled links and links incident to disabled sites. Choose the shortest total ground distance, breaking ties by hop count and station IDs. Show no route when all paths fail. The default sector uses a terrain-blocked direct link and a clear relay path. A relay requires a person to repeat the message by voice. Clear terrain alone cannot establish radio range or reliability.
+
+Keep simulation state in a separate scenario. Changing a simulated link must never change the real station's contact history or transmit anything. Label all route suggestions as simulated.
 
 ### Simulate dispatch synchronization
 
@@ -139,46 +132,41 @@ Codex must check installed versions and document dependencies; do not assume the
 - Reduce a failing trace by removing groups of inputs and replaying each candidate. Keep a removal only if the same invariant fails on a valid schedule. Record the original and reduced lengths, replay count and search budget. Report the smallest reproducer found without claiming global minimality.
 - Include a deliberately faulty test implementation to demonstrate reduction even when the production code passes. Preserve a verified minimal example as a regression fixture.
 
-## 8. Two-ended voice debugger
+## 7. Speech, playback and two-ended voice debugging
+
+### Capture and enhancement
+
+- Use manual start and stop. Select and test the microphone, report missing devices and record sample rate, channels, timestamps, clipping, drops and latency. The PortAudio callback writes to a preallocated bounded queue without blocking, allocating, logging or doing disk I/O.
+- Worker threads apply DC blocking, a voice-band filter, spectral noise reduction and RMS voice activity detection with hysteresis. Preserve the unprocessed signal. Keep capture and dashboard controls responsive while analysis runs.
+- Store unenhanced and enhanced clips with configurable Opus settings. Raw plays the unenhanced recording. Cleaned plays the enhanced copy. Record codec delay and preserve source sample offsets. If the second recording arrives later, align the decoded clips. Use lossless WAV fixtures for reference tests. Compare Opus with PCM for size, intelligibility and alignment error.
+
+### Transcription and review
+
+Run speech recognition asynchronously on local hardware. Store the machine text, time ranges, confidence indicators, model version and human corrections separately. Highlight possible locations, requests and quantities for review. A transcript never confirms a message. If the model is unavailable, show that state and allow manual transcription and playback.
 
 ### Compare a call
 
-- Preserve the original WAVs and sample rates. Convert copies to a common analysis rate. Track each device's sample counter, capture start, dropped samples and clipping. Use relative sample positions for alignment because the computers have independent clocks.
-- Find matching speech regions with normalized correlation of band-limited audio or energy envelopes. Estimate the initial offset and clock drift from multiple reliable matches. Use a constant offset for short recordings with insufficient evidence of drift. Report confidence and residual error.
-- Align on shared speech before checking the edges. Preserve unmatched leading and trailing regions. Flag reference speech with weak or absent received audio, including a possibly truncated first word. Report clipping separately. Mark low-confidence matches and capture overruns as uncertain.
-- Export a timeline with both waveforms, activity markers, matched intervals and suspected gaps. Include the original sample ranges and paired WAV excerpts for listening. Report end-to-end differences. The recordings alone cannot isolate radio faults or establish one-way RF latency.
-- Use raw audio for the comparison. Offer enhanced audio for listening and measure whether processing changes the detected intervals.
+- Match the original and received copy of the same utterance. Convert working copies to a common sample rate. Find shared speech using normalized correlation of band-limited audio or energy envelopes. Estimate offset and clock drift from reliable matches. Use a constant offset when drift is uncertain.
+- Keep unmatched starts and endings. Flag possible missing speech, clipping, low-confidence matches and capture gaps. Report residual alignment error. Microphone audio cannot isolate RF faults or establish one-way radio latency.
+- Show aligned waveforms and transcript timing. Play either side of a selected interval, switch between Raw and Cleaned audio and export consented excerpts with source sample ranges. Keep spoken replies separate from the utterances they answer.
 
 ### Replay a comparison
 
-Save the two raw recordings, input checksums, device metadata, capture discontinuities, analysis settings, software version and expected diagnostics in a versioned session. Replay without microphones or network access. Require identical sample ranges, classifications and counts on the same build. Document tolerances for floating-point scores across platforms. Report the first divergent interval. Reject incomplete or corrupt sessions.
+Save a versioned manifest with input checksums, device metadata, discontinuities, model and analysis settings, software version and expected diagnostics. Generate diagnostics from the same retained clips used for offline replay. For Opus, decode the stored files before analysis. Keep existing WAV sessions in their original format. Require matching sample ranges, classifications and counts on the same build. Document floating-point tolerances and report the first divergent interval. Distinguish expired content from corrupt or incomplete sessions. Keep the incident timeline available when clips expire.
 
-A gap in the received audio is a reason to review a call. The debugger cannot tell whether a clearly spoken quantity was correct. Only an operator can confirm or resolve a request.
+## 8. Planned CLI
 
-### Streaming voice DSP
-
-- Normalize incoming samples to a documented float representation; preserve original input for A/B playback.
-- Implement DC blocker, configurable voice-band filter, and clipping statistics. Verify filter frequency response with synthetic tones.
-- Implement a basic spectral or adaptive noise reduction baseline; estimate noise only under documented conditions. Preserve intelligibility and report introduced delay.
-- Add RMS activity detection with hysteresis and hangover; optionally compare to an existing VAD.
-- Produce enhanced WAV output and per-window diagnostics (RMS, estimated noise floor, clipping count, active speech).
-- Optional offline speech recognition on consenting test speech using a local engine. Keep it outside the real-time hot path.
-- Audio callback must not block, allocate, write files, or log synchronously. Use bounded preallocated queues, worker threads and counters for dropped samples/overruns.
-- Enumerate capture devices and allow explicit input selection. Record the selected device, sample rate and channel count. Report an unavailable input as an error.
-- Do not present microphone level as calibrated RF signal strength or infer transmission range solely from it.
-
-## 9. CLI and outputs
-
-Proposed interface (commands become acceptance tests once implemented):
+These examples are acceptance targets for the C++ tools. Use the README for the current browser prototype.
 
 ```bash
 radiolink-dispatch init --db a.db --session trial-01 --station A
 radiolink-dispatch init --db b.db --session trial-01 --station B
-radiolink-dispatch open --db a.db
-radiolink-dispatch open --db b.db --listen 127.0.0.1:7654
+radiolink-dispatch open --db a.db --dashboard 127.0.0.1:8080
+radiolink-dispatch open --db b.db --dashboard 127.0.0.1:8081 --listen 127.0.0.1:7654
 radiolink-dispatch export --db a.db --out a-bundle/
 radiolink-dispatch import --db b.db --from a-bundle/
 radiolink-dispatch sync --db a.db --peer 127.0.0.1:7654
+radiolink-simulator run --scenario configs/relay-outage.json --seed 42 --trace results/relay.json
 radiolink-simulator run --scenario configs/interrupted-sync.json --seed 42 --trace results/sync.json
 radiolink-simulator replay --trace results/sync.json
 radiolink-simulator minimize --trace results/failure.json --out results/reduced.json
@@ -187,76 +175,56 @@ radiolink-voice compare --db a.db --request A-17 --utterance original --out resu
 radiolink-voice replay --session results/call/
 ```
 
-- The interactive dispatch view supports recording, read-back, review, correction, confirmation and clip selection. Run the two open commands in separate terminals. For the bundle example, close both views before exporting and importing. For live sync, keep station B open and run sync from a third terminal. On two computers, use station B's LAN address for both the listener and peer.
-- Provide a documented failing test fixture for the minimization example. Voice comparison accepts a linked pair from the log or two files with matching metadata when available. Report missing clips without changing request status.
-- JSON output includes schema version, mode, timestamp, build version, configuration, counts and metric units where applicable. Include the seed for simulated runs. Exclude runtime metadata from replay equality checks.
-- CLI returns nonzero for invalid config, malformed data or I/O failure.
-- Local real-time viewing is optional; initially use textual diagnostics and offline PNG plots.
-- No command opens or controls a PTT, serial radio control interface, or RF transmitter.
+Use separate terminals for the two dashboards. Close both before exchanging bundles. For live sync, keep B listening and run sync from a third terminal. On two computers use B's LAN address for the listener and peer.
 
-## 10. Repository layout
+Use versioned JSON diagnostics with build, configuration, counts, units and simulation seed where applicable. Return nonzero for invalid inputs, I/O errors and replay divergence. Exclude runtime metadata from replay equality. Supply a failing fixture for trace reduction.
 
-```
-radiolink/
-  CMakeLists.txt
-  CMakePresets.json
-  README.md
-  docs/{architecture,dispatch,sync,hardware,experiments,replay,limitations}.md
-  include/radiolink/
-  apps/{dispatch,simulator,voice-debugger}/
-  src/{core,store,sync,audio,dsp,compare,replay}/
-  tests/{unit,integration,fixtures}/
-  configs/
-  scripts/
-  experiments/
-  results/                 # generated; large raw audio gitignored
-```
+## 9. Acceptance checks
 
-Add a license only after owner approval; separate third-party licenses. Use original/synthetic audio and no copyrighted broadcast recordings in fixtures.
-
-## 11. Validation plan
-
-| Test | Acceptance criterion / target |
+| Area | Required evidence |
 |---|---|
-| Local recovery | Kill the process before and after commit. Verify that a partial transaction is absent and a confirmed save survives restart. |
-| Duplicate import | Import the same bundle twice and retry after a lost acknowledgement. Verify one copy of every event. |
-| Convergence | Exchange independent edits in different orders. Verify equal histories and review status after both stations receive all events. |
-| Conflict resolution | Preserve competing corrections and reject stale confirmations. Resolve both branches explicitly and verify the result on both stations. |
-| Audio recovery | Interrupt capture and transfer. Flag incomplete clips, preserve completed clips and verify checksums on retry. |
-| Simulation | Run seeded scenarios against the production sync libraries. Check invariants after each event and verify convergence after reconnection. |
-| Trace reduction | Reproduce a known test fault, shorten its trace and verify the same invariant fails on replay. |
-| Alignment | Test known offsets, unequal sample rates and clock drift. Target median alignment error below 20 ms on clean synthetic pairs with distinct speech regions. |
-| Missing speech | Inject leading, middle and trailing gaps into active speech. Measure precision, recall and boundary error against labelled intervals. Include intact pairs and silence to measure false alarms. |
-| Uncertainty | Ambiguous repeated phrases, unrelated recordings and capture drops produce explicit uncertainty. |
-| Replay | Repeat a saved call and interrupted sync trace offline. Verify identical decisions and counts. Change one input or expected event and verify rejection or a divergence report. |
-| Audio | Filter response agrees with analytical expectation; no NaN/Inf on silence/clipping |
-| DSP quality | Compare raw and processed audio on paired synthetic recordings; report SNR change and artifacts, not a fabricated improvement |
-| Real-time | Target zero overruns in a 10-minute 48 kHz run on user's Ubuntu system; record actual CPU, latency and drops |
-| Safety | Manual speech only, explicit hardware checklist and consent checks for recording and sharing |
-| Quality | Unit/integration tests and sanitizer builds pass; reproducible benchmark report |
+| Radio watch | With computers disconnected, log the disputed request and correction locally. An overdue check-in clears on a logged response. Station and channel filters never affect radio settings. |
+| Dashboard | Run offline on loopback. Test the map, log, playback, search, transcript corrections and archive. Verify date filters across midnight, daylight-saving changes and the seven-day boundary. |
+| Map interaction | Test mouse, keyboard and touch gestures at laptop, tablet and phone sizes. Verify placement after zoom and pan, persistence after reload, route updates, cancellation and tab navigation. Dragging must never place a marker. |
+| Recovery and sync | Kill the process before and after commit. Test lost acknowledgements, repeated imports, competing corrections, stale confirmations, interrupted clips and checksums. Verify convergence under different delivery orders. |
+| Retention | Exercise both expiry boundaries, independent pins, unpinning, search removal, missed-call notices, replay, stale peers, active playback, disk errors and cleanup restart. |
+| Simulator | Test direct, alternate and disconnected routes without changing real events. Replay seeded failures, reduce a known fault and detect changed inputs or divergent outcomes. |
+| Voice | Check both call directions, filter response, silence, clipping, missing models and device failures. Test alignment on unequal rates and drift. Target median error below 20 ms on clean synthetic pairs. Measure precision, recall and boundary error for labelled gaps. Mark ambiguous matches and overruns as uncertain. |
+| Performance | Target zero overruns in ten minutes at 48 kHz. Report CPU, latency, drops, SNR change, word error rate, compression ratio, listening results, search and cleanup time, sync retries, recovery time and trace lengths. |
 
-Report sync completion time, retry counts, duplicate imports, recovery time and trace length before and after reduction. For voice tests, report sample counts, detection accuracy and latency against labelled fixtures. Distinguish measured results from targets.
+Separate targets from measured results. Include reproducible fixtures, benchmark scripts and sanitizer results. Use only original or synthetic audio in shared fixtures.
 
-## 12. Milestones and implementation order
+## 10. Milestones
 
-1. **Dispatch foundation** — Set up shared CMake targets, local SQLite storage and the interactive request and read-back workflow. Test recovery after a crash.
-2. **Two-station exchange** — Implement bundle import and export, conflict review and repeatable merges. Publish the first demo with two local database files.
-3. **Network synchronization** — Add local peer transfer, retry and restart recovery. Test a disconnected session with two app instances.
-4. **Network simulator** — Add fault injection, deterministic replay, invariant checks and trace reduction using the same sync code. Demonstrate an interrupted transfer.
-5. **Audio capture** — Attach microphone clips, handle interrupted recordings and validate clip transfer. Run the live dispatch trial after H0.
-6. **Voice debugger** — Compare paired fixtures, then link recordings to dispatch entries. Add alignment, timeline export and replay. Run the two-room trial if both computers are available.
-7. **Validation and portfolio** — Run tests, sanitizers and benchmarks. Document setup, measured results and limitations.
+1. **First radio shift** — Connect the existing Home prototype to the local SQLite log and microphone service. Run a request and read-back after H0. Use fixtures while the hardware gate is pending.
+2. **Two-station incident** — Add the incident board, check-in alerts, clip pairing and bundle exchange. Demonstrate a disputed quantity and corrected reply.
+3. **Speech and playback** — Add cleaned playback, paired waveforms, offline transcription, corrections, the daily and seven-day views, search and replay. Measure alignment and intelligibility on labelled fixtures.
+4. **Storage and sync** — Add Opus, saved transmissions, independent pins, expiry, crash recovery and LAN sync. Test interrupted transfers, duplicate imports, conflicts and stale peers.
+5. **Sector map and simulator** — Integrate the browser's relay outage scenario with simulation replay and add deterministic sync tests. Reduce a known failing trace and link replay to the incident view.
+6. **Portfolio release** — Run offline tests, sanitizers and benchmarks. Record the two-room demo after H0 or document the blocker and show the fixture version.
 
 ### SWE internship demo
 
-Disconnect both stations. Operator A requests 15 bottles under ID A-17. Operator B reads back 50. Save the dispute, restart one station and interrupt the first sync. Retry twice. Show one request with both accounts and an unresolved discrepancy. Record a corrected read-back, confirm it and verify both histories agree.
+**Outpost A to Outpost B, request A-17.** With the computers disconnected, ask for 15 bottles of water over Radio A. The operator at Radio B reads back 50. Both operators record the call locally. Mark the discrepancy on the incident board and show that the request stays open.
 
-Replay the interruption in the simulator. Show a reduced trace for a known test fault. Open the original utterance in the voice debugger and compare both recordings. If the speech was clear, explain why the operator still needed to check the quantity.
+Restart one station. Reconnect the computers, interrupt synchronization and retry twice. Show one request with both accounts and the unresolved discrepancy. Record a corrected read-back, confirm it and verify both histories agree.
 
-## 13. Definition of done
+Replay the original request and the incorrect reply as two separate pairs of recordings. If the original request arrived clearly, show why the operator still needed to check the quantity. If the audio is ambiguous, mark it for review.
 
-A fresh Ubuntu checkout builds all three tools and runs the test suite. A reviewer can run the dispatch demo with two local instances, reproduce and reduce a sync failure, and compare and replay a WAV pair on one laptop. Document the live trial with consenting participants after H0, or record the blocker and provide the fixture demo. Include a short recording or walkthrough and reproducible measurements.
+Save the transmission, pin the corrected transcript and advance the test clock past 24 hours. Open the saved transmission and show expired audio and the retained transcript. Advance past 30 days and verify the pin still protects the correction.
 
-## 14. Codex handoff instructions
+On the sector map, inspect the blocked direct link and the clear relay path. Disable the relay to show disconnection, then restore it. Replay the interrupted sync in the simulator and show a shortened trace for a known test fault.
 
-Read this file as the project contract. Inspect the existing workspace and AGENTS.md first. When implementation is requested, start with the dispatch foundation. Do not push, buy equipment, create external accounts or transmit RF. Keep software milestones independent of hardware. Maintain docs/status.md with completed work, decisions, tests, blockers and next commands. Follow the user's repository instructions for tests and version control. Report commands and results accurately. Ask before any paid dependency, hardware modification or action beyond the defined experimental scope. Do not claim physical validation until the owner supplies actual test evidence.
+## 11. Definition of done
+
+A fresh Ubuntu checkout builds all three tools. A reviewer can run two local dashboards on one laptop, follow the incident using supplied recordings, recover from an interrupted sync, search and correct a transcript, replay the call, demonstrate expiry and reproduce a simulator failure. The entire demo runs without internet access. Document the live two-room trial or its blocker. Include measured results and a short walkthrough.
+
+## 12. Later release — terrain analysis
+
+Add licensed offline map layers and elevation imports with attribution, resolution and provenance. Extend the geometric sight-line model with uncertain path loss. Validate directional link estimates against synthetic fixtures and optional manual field observations before suggesting reliability-based routes. Keep measurements separate from simulated links. Add personnel, routes, caches and reported hazards where they support the radio workflow.
+
+## 13. Implementation notes
+
+Follow the repository instructions. Inspect existing files, preserve working code and keep hardware-independent tests runnable. Use `web/` for the dashboard, `apps/` for the three executables, `src/` and `include/radiolink/` for shared libraries, and `tests/` for fixtures and checks. Keep private recordings and generated results out of version control.
+
+Track decisions, checks and blockers in `docs/status.md` as implementation progresses. Document dependencies, data provenance and limitations. Obtain owner authorization for paid dependencies, external accounts, hardware changes, RF transmissions or pushes. Report physical validation only with actual test evidence.

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b0a">
+  <title>RadioLink · Radio watch</title>
+  <link rel="stylesheet" href="build/main.css">
+  <script type="module" src="build/main.js"></script>
+</head>
+<body>
+  <header>
+    <h1><i data-lucide="radio-tower"></i>RadioLink</h1>
+    <nav aria-label="Dashboard">
+      <a href="#home">Home</a>
+      <a href="#logs">Logs</a>
+      <a href="#recordings">Recordings</a>
+      <a href="#transcripts">Transcripts</a>
+      <a href="#archive">Archive</a>
+    </nav>
+    <span class="offline"><i data-lucide="unlink"></i>LAN offline</span>
+  </header>
+
+  <section class="watch panel" aria-label="Radio watch">
+    <button class="station" data-station="A" title="Filter by local station">Outpost A</button>
+    <select id="channel" aria-label="Filter by channel">
+      <option value="">All channels</option>
+      <option value="06" selected>CH 06</option>
+      <option value="09">CH 09</option>
+    </select>
+    <label class="meter">Mic level <meter min="0" max="1" value="0" id="level"></meter></label>
+    <button id="record"><span></span><b>Record</b></button>
+    <span class="time">Next check-in <time>18:30</time></span>
+    <span class="time">Last contact <time>18:12</time></span>
+  </section>
+  <p id="notice" role="status" hidden></p>
+
+  <main>
+    <aside>
+      <section class="panel roster">
+        <h2>Stations</h2>
+        <button data-station="A"><i data-lucide="radio-tower"></i>Outpost A <small>Local</small></button>
+        <button data-station="B"><i data-lucide="house"></i>Outpost B <small>18:12</small></button>
+        <button data-station="Relay"><i data-lucide="radio"></i>Relay <small>Simulated</small></button>
+        <div id="custom-stations"></div>
+      </section>
+      <section class="panel roster">
+        <h2>Channels</h2>
+        <button data-channel="06"><i data-lucide="radio-receiver"></i>CH 06 <small>Watch</small></button>
+        <button data-channel="09"><i data-lucide="link"></i>CH 09 <small>Backup</small></button>
+      </section>
+    </aside>
+    <section class="panel sector" aria-label="Sector and radio log">
+      <div class="map-toolbar" role="group" aria-label="Map controls">
+        <h2>Simulated sector</h2>
+        <button data-map="station" aria-pressed="false">+ Station</button>
+        <button data-map="relay" aria-pressed="false">+ Relay</button>
+        <button data-map="link" aria-pressed="false">+ Link</button>
+        <button data-map="out" aria-label="Zoom out" title="Zoom out">−</button>
+        <button data-map="fit" aria-label="Reset map view" title="Reset map view">1×</button>
+        <button data-map="in" aria-label="Zoom in" title="Zoom in">+</button>
+      </div>
+      <div class="map" tabindex="0" role="region" aria-label="Sector map" aria-describedby="map-help" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight + - Home Escape Enter">
+        <div class="surface">
+          <canvas aria-label="Shaded elevation relief of Mount Rainier"></canvas>
+          <svg class="route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <g class="links"></g>
+            <polyline class="best-path"/>
+          </svg>
+        </div>
+        <span class="north">N<i data-lucide="move-up"></i></span>
+      </div>
+      <div class="map-info">
+        <small id="map-help" role="status">Drag to pan · Scroll or pinch to zoom</small>
+        <small>Mt. Rainier · USGS 3DEP</small>
+      </div>
+      <div class="route-summary">
+        <button id="routes" aria-expanded="false" aria-controls="network">Routes</button>
+        <output id="route-result" aria-live="polite"></output>
+      </div>
+      <section id="network" aria-label="Simulated routes and outages" hidden>
+        <div class="network-controls">
+          <label>From <select id="origin"></select></label>
+          <label>To <select id="destination"></select></label>
+          <button id="restore">Restore all</button>
+        </div>
+        <small>Shortest clear path · Green route · Gray clear · Amber blocked · Red outage</small>
+        <small>Terrain only. Buildings, vegetation and radio range are not modeled.</small>
+        <h2>Links</h2>
+        <div id="network-links"></div>
+        <h2>Stations and relays</h2>
+        <small>Antenna height above ground (m)</small>
+        <div id="network-sites"></div>
+      </section>
+      <div class="map-editor" hidden>
+        <form id="marker-form">
+          <input id="marker-name" aria-label="Marker name" maxlength="24" required>
+          <button type="submit">Save</button>
+        </form>
+        <button data-map="move">Move</button>
+        <button data-map="remove">Remove</button>
+        <button data-map="cancel">Cancel</button>
+      </div>
+      <div class="log">
+        <h2>Radio log</h2>
+        <div id="log"></div>
+      </div>
+    </section>
+    <section class="review" aria-label="Transmission review">
+      <article class="panel incident">
+        <div class="heading"><h2 id="title"></h2><strong id="status"></strong></div>
+        <div id="messages"></div>
+        <div id="action"></div>
+      </article>
+      <article class="panel playback">
+        <div class="heading">
+          <h2 id="utterance"></h2>
+          <div class="modes" aria-label="Audio version">
+            <button data-mode="raw">Raw</button>
+            <button data-mode="cleaned">Cleaned</button>
+          </div>
+        </div>
+        <div id="waves"></div>
+        <div class="manage">
+          <button data-flag="saved"><i data-lucide="save"></i>Save</button>
+          <button data-flag="audio"><i data-lucide="pin"></i>Pin audio</button>
+          <button data-flag="text"><i data-lucide="pin"></i>Pin text</button>
+        </div>
+      </article>
+    </section>
+    <section class="panel library recordings">
+      <h2>Today's recordings</h2>
+      <div id="recordings"></div>
+    </section>
+    <section class="panel library transcripts">
+      <div class="heading">
+        <h2>Transcripts · Last 7 days</h2>
+        <label class="search"><i data-lucide="search"></i><input type="search" placeholder="Search transcripts…" aria-label="Search transcripts"></label>
+      </div>
+      <div id="transcripts"></div>
+    </section>
+    <section class="panel library archive" hidden>
+      <h2>Archive</h2>
+      <div id="archive"></div>
+    </section>
+  </main>
+
+  <footer class="panel">
+    <h2>Storage</h2>
+    <meter id="storage" value="0" max="1" aria-label="Sample audio storage"></meter>
+    <span>Audio <b>24h</b></span>
+    <span>Text <b>30d</b></span>
+    <small>Demo · Local session</small>
+  </footer>
+  <audio id="player" preload="none"></audio>
+</body>
+</html>
