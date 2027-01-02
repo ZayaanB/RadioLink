@@ -102,7 +102,10 @@
         <button data-map="cancel">Cancel</button>
       </div>
       <div class="log">
-        <h2>Radio log</h2>
+        <div class="heading">
+          <h2>Radio log</h2>
+          <button id="new-request" hidden>+ New request</button>
+        </div>
         <div id="log"></div>
       </div>
     </section>
@@ -153,5 +156,22 @@
     <small id="session">Demo · Local session</small>
   </footer>
   <audio id="player" preload="none"></audio>
+  <dialog id="dispatch-dialog">
+    <form id="dispatch-form">
+      <h2 id="dispatch-title"></h2>
+      <p id="reviewed-reply" hidden></p>
+      <label id="request-channel">Channel
+        <select name="channel"><option value="06">CH 06</option><option value="09">CH 09</option></select>
+      </label>
+      <label id="dispatch-text">Message
+        <textarea name="message" maxlength="1024" rows="3" required></textarea>
+      </label>
+      <p id="dispatch-error" role="alert"></p>
+      <div class="manage">
+        <button type="button" id="dismiss-entry">Cancel</button>
+        <button type="submit" id="save-entry">Save</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

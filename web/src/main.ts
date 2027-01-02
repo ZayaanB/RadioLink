@@ -6,6 +6,7 @@ import { createIcons, RadioTower, Radio, RadioReceiver, House, Search, Pin, Link
 import { audioPath, stationName, transmissions, type Transmission } from './fixtures';
 import { capture, drawWave, play, stopPlayback } from './audio';
 import { loadMap } from './map';
+import { readDispatch, editDispatch } from './dispatch';
 
 const icons = { RadioTower, Radio, RadioReceiver, House, Search, Pin, Link, Unlink, MoveUp, Save, Play, FileText, Pause };
 const get = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -26,6 +27,8 @@ try {
 let selected = transmissions[1];
 let station = '';
 let localStation = 'A';
+let dispatchReady = false;
+let showSample = false;
 let mode = 'cleaned';
 let recorder: MediaRecorder | undefined;
 let recordingBytes = 0;
@@ -52,10 +55,27 @@ async function loadStation() {
   const local = get('.watch .station');
   local.dataset.station = localStation;
   local.textContent = stationName(localStation);
-  get('#session').textContent = 'Demo · ' + identity.session;
+  get('#session').textContent = 'Session · ' + identity.session;
   for (const code of ['A', 'B']) {
     get('.roster [data-station="' + code + '"] small').textContent =
       code === localStation ? 'Local' : code === 'A' ? '18:10' : '18:12';
+  }
+  dispatchReady = true;
+  await refreshDispatch();
+  get('#new-request').hidden = false;
+}
+
+async function refreshDispatch(request?: string) {
+  const events = await readDispatch();
+  const others = transmissions.filter(item => !item.event);
+  transmissions.splice(0, transmissions.length, ...events, ...others);
+  const current = events.find(item => item.request === request) ?? events[0];
+  if (current) {
+    station = '';
+    channel.value = current.channel;
+    select(current);
+  } else {
+    showReview();
   }
   showLists();
 }
@@ -64,10 +84,65 @@ function flagKey(flag: string) {
   return (flag === 'saved' ? selected.request : selected.id) + ':' + flag;
 }
 
+function showDispatch(group: Transmission[]) {
+  const latest = group[0];
+  const kind = latest.event!.kind;
+  const status = get('#status');
+  const states = { request: 'Open', 'read-back': 'Review', dispute: 'Disputed', confirm: 'Confirmed' };
+  status.textContent = states[kind];
+  status.classList.toggle('disputed', kind === 'dispute');
+  get('#title').textContent = latest.request + ' · CH ' + latest.channel;
+  const messages = get('#messages');
+  messages.replaceChildren();
+  for (const item of group.slice().reverse()) {
+    const row = document.createElement('div');
+    const caption = document.createElement('b');
+    caption.textContent = item.station + ' · ' + item.title;
+    row.append(caption);
+    if (item.event!.kind === 'request' || item.event!.kind === 'read-back') {
+      const text = document.createElement('p');
+      text.textContent = item.text;
+      row.append(text);
+    }
+    messages.append(row);
+  }
+  const action = get('#action');
+  action.replaceChildren();
+  action.hidden = kind === 'confirm';
+  const add = (type: 'read-back' | 'dispute' | 'confirm', text: string) => {
+    const button = document.createElement('button');
+    button.textContent = text;
+    button.onclick = () => editDispatch(type, latest, latest.channel, refreshDispatch);
+    action.append(button);
+  };
+  if (kind === 'read-back') {
+    add('dispute', 'Dispute');
+    add('confirm', 'Confirm');
+  } else if (kind !== 'confirm') {
+    add('read-back', kind === 'dispute' ? 'Log corrected read-back' : 'Log read-back');
+  }
+}
+
 function showReview() {
-  const group = transmissions.filter(item => item.request === selected.request);
+  const empty = dispatchReady && !showSample && !selected.event && !selected.recording;
+  const group = transmissions.filter(item => item.request === selected.request &&
+    Boolean(item.event) === Boolean(selected.event));
+  get('.playback').hidden = !!selected.event || empty;
+  if (empty) {
+    get('#title').textContent = 'Radio dispatch';
+    get('#status').textContent = 'Ready';
+    get('#status').classList.remove('disputed');
+    get('#messages').textContent = 'No requests logged for this station.';
+    get('#action').hidden = false;
+    get('#action').innerHTML = '<button data-new-request>New request</button>';
+    return;
+  }
+  if (selected.event) {
+    showDispatch(group);
+    return;
+  }
   const disputed = selected.request === 'A-17';
-  get('#title').textContent = selected.request + ' · ' + selected.title;
+  get('#title').textContent = (dispatchReady && !selected.recording ? 'Demo · ' : '') + selected.request + ' · ' + selected.title;
   const status = get('#status');
   status.textContent = disputed ? 'Disputed' : selected.recording ? 'Local' : 'Reported';
   status.classList.toggle('disputed', disputed);
@@ -106,6 +181,17 @@ function row(item: Transmission, type: string) {
   const source = stationName(item.station);
   const time = '<time>' + item.time + '</time>';
   const prefix = '<button class="entry" data-item="' + item.id + '">';
+  if (item.event) {
+    const entry = document.createElement('button');
+    entry.className = 'entry';
+    entry.dataset.item = item.id;
+    for (const value of [item.time, source, 'CH ' + item.channel, item.label]) {
+      const cell = document.createElement('span');
+      cell.textContent = value;
+      entry.append(cell);
+    }
+    return entry.outerHTML;
+  }
   if (type === 'log') return prefix + time + '<span>' + source + '</span><span>CH ' + item.channel +
     '</span><span>' + item.label + '</span></button>';
   if (type === 'recordings') return '<div class="clip"><button data-clip="' + item.id +
@@ -127,9 +213,9 @@ function showLists() {
   const today = new Date();
   const earliest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6);
   const lists = {
-    log: filtered,
+    log: filtered.filter(item => !dispatchReady || item.event || item.recording),
     recordings: filtered.filter(item => item.duration && item.date.toDateString() === today.toDateString()),
-    transcripts: history.filter(item => !item.recording && item.station !== 'Relay' &&
+    transcripts: history.filter(item => !item.event && !item.recording && item.station !== 'Relay' &&
       (page !== 'home' || item.date >= earliest) &&
       [item.title, item.text, item.request, stationName(item.station), item.channel].join(' ').toLowerCase()
         .includes(search.value.trim().toLowerCase())),
@@ -178,6 +264,7 @@ function render() {
 function select(item: Transmission) {
   if (item !== selected) stopPlayback();
   selected = item;
+  showSample = !item.event && !item.recording;
   showReview();
   createIcons({ icons });
 }
@@ -201,7 +288,7 @@ async function toggleRecord() {
       const date = new Date();
       const id = 'local-' + date.getTime();
       const item: Transmission = {
-        id, request: localStation + '-' + (18 + transmissions.filter(t => t.recording).length),
+        id, request: 'Mic-' + (1 + transmissions.filter(t => t.recording).length),
         station: localStation, channel: channel.value || '06', date, title: 'Mic recording',
         time: date.toTimeString().slice(0, 8), label: 'Local microphone', text: 'Session only',
         duration: new Date(seconds * 1000).toISOString().slice(14, 19),
@@ -234,6 +321,9 @@ document.addEventListener('click', async event => {
   if (!button) return;
   const data = button.dataset;
   if (button === record) return toggleRecord();
+  if (button.id === 'new-request' || button.hasAttribute('data-new-request')) {
+    return editDispatch('request', undefined, channel.value, refreshDispatch);
+  }
   if (!recorder) notice('');
   if (data.station) {
     if (page === 'home' && sector?.pickLink(data.station)) return;
@@ -244,7 +334,7 @@ document.addEventListener('click', async event => {
   if (data.station || data.channel) showLists();
   if (data.item || data.clip) {
     const item = transmissions.find(entry => entry.id === (data.item || data.clip))!;
-    if (!item.duration) return notice('Simulated relay report · No audio available.');
+    if (!item.duration && !item.event) return notice('Simulated relay report · No audio available.');
     select(item);
   }
   if (data.mode) {

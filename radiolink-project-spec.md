@@ -2,7 +2,7 @@
 
 **Version:** 4.0
 **Date:** 01/01/2027
-**Status:** Dashboard and C++ dispatch foundation available. Persistent radio log and live radio verification pending.
+**Status:** Dashboard and persistent C++ dispatch log available. Durable audio capture and live radio verification pending.
 **Owner:** Zayaan B.
 **Equipment:** Ubuntu Linux, C++20, laptop, optional second PC, two Pofung CT23-GF1 FRS handheld radios
 
@@ -10,7 +10,7 @@
 
 Two outposts run a radio watch after the network goes down. The CT23-GF1 radios carry the conversation. Outpost A speaks a request, Outpost B reads it back and the operators resolve any discrepancy. Each station logs the exchange locally and tracks check-ins. The computers exchange records and consented audio after reconnecting.
 
-**Available now** — The C++ dispatch service serves the [TypeScript dashboard](web/) on loopback. Each station has its own SQLite identity and clip directory. Home reads the identity from `GET /api/station`. The log uses synthetic calls. The dashboard supports terrain-based routing, outages, filters, transcript search, playback, bookmarks, pins and temporary microphone clips. See the [README](README.md) for setup.
+**Available now** — The C++ dispatch service serves the [TypeScript dashboard](web/) on loopback. Each station has its own SQLite database and clip directory. Home reads station identity from `GET /api/station` and loads the dispatch history from `GET /api/requests`. Operators save requests, read-backs, disputes and confirmations through `POST /api/requests`. The dashboard supports terrain-based routing, outages, filters, sample transcript search and playback, bookmarks, pins and temporary microphone clips. See the [README](README.md) for setup.
 
 **Target** — Three C++20 tools in one repository. Dispatch serves the dashboard and owns storage and sync. The simulator exercises production sync and fictional relay scenarios. The voice debugger compares the speaker's original utterance with its received copy. All three must work on one laptop with fixtures.
 
@@ -196,7 +196,7 @@ Separate targets from measured results. Include reproducible fixtures, benchmark
 
 ## 10. Milestones
 
-1. **First radio shift** — Connect the existing Home prototype to the local SQLite log and microphone service. Run a request and read-back after H0. Use fixtures while the hardware gate is pending.
+1. **First radio shift** — Home now uses the local SQLite dispatch log. Connect durable microphone capture and run a request and read-back after H0. Use fixtures while the hardware gate is pending.
 2. **Two-station incident** — Add the incident board, check-in alerts, clip pairing and bundle exchange. Demonstrate a disputed quantity and corrected reply.
 3. **Speech and playback** — Add cleaned playback, paired waveforms, offline transcription, corrections, the daily and seven-day views, search and replay. Measure alignment and intelligibility on labelled fixtures.
 4. **Storage and sync** — Add Opus, saved transmissions, independent pins, expiry, crash recovery and LAN sync. Test interrupted transfers, duplicate imports, conflicts and stale peers.

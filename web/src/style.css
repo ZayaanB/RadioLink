@@ -292,3 +292,42 @@ footer small { color: #aab4ae; }
   html { scroll-padding-top: 12rem; }
   .map-toolbar button { font-size: 1rem; }
 }
+
+#new-request, #action button, #dispatch-form button {
+  font-size: 1.15rem;
+  padding: .4rem .75rem;
+}
+#new-request, #save-entry, #action button:last-child {
+  color: #080b0a;
+  background: var(--green);
+}
+#action:not([hidden]) { display: flex; gap: var(--gap); justify-content: center; }
+#action button:hover, #new-request:hover, #save-entry:hover { filter: brightness(1.15); }
+#messages > div { padding: .5rem; overflow-wrap: anywhere; }
+#messages > div b { background: transparent; font-size: 1.1rem; }
+#messages > div p { white-space: pre-wrap; margin-top: .25rem; }
+#messages { max-height: 22rem; overflow-y: auto; }
+.log .heading { padding-bottom: .35rem; }
+.log .entry span { overflow-wrap: anywhere; }
+#dispatch-dialog {
+  color: inherit;
+  background: #121715;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1.5rem;
+  width: min(30rem, 94vw);
+}
+#dispatch-dialog::backdrop { background: #000b; }
+#dispatch-form { display: grid; gap: 1rem; }
+#dispatch-form label { display: grid; gap: .5rem; }
+#dispatch-form textarea {
+  color: inherit;
+  background: #080b0a;
+  border: 1px solid var(--border);
+  padding: .75rem;
+  font: inherit;
+  resize: vertical;
+}
+#dispatch-error { color: var(--red); }
+#dispatch-error:empty { display: none; }
+#reviewed-reply { overflow-wrap: anywhere; white-space: pre-wrap; }

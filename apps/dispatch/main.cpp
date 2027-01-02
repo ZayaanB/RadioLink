@@ -1,6 +1,7 @@
 #include "radiolink/station.hpp"
 
 #include <httplib.h>
+#include <nlohmann/json.hpp>
 
 #include <charconv>
 #include <filesystem>
@@ -42,24 +43,74 @@ int dashboard_port(std::string_view address) {
     return port;
 }
 
-void serve(const radiolink::Station& station, int port) {
+using Json = nlohmann::json;
+
+void send_json(httplib::Response& response, const Json& body) {
+    response.set_header("Cache-Control", "no-store");
+    response.set_content(body.dump(), "application/json");
+}
+
+void register_dispatch(httplib::Server& server, const fs::path& database) {
+    server.Get("/api/requests", [database](const httplib::Request&, httplib::Response& response) {
+        auto events = Json::array();
+        for (const auto& event : radiolink::read_log(database)) {
+            events.push_back({{"version", event.version}, {"request", event.request},
+                {"kind", event.kind}, {"message", event.message}, {"channel", event.channel},
+                {"sender", event.sender}, {"timestamp", event.timestamp}});
+        }
+        send_json(response, events);
+    });
+
+    server.Post("/api/requests", [database](const httplib::Request& request, httplib::Response& response) {
+        if (request.get_header_value("Content-Type") != "application/json") {
+            response.status = 415;
+            return;
+        }
+        try {
+            const auto input = Json::parse(request.body);
+            const auto kind = input.at("kind").get<std::string>();
+            const auto message = input.value("message", std::string{});
+            if (kind == "request") {
+                const auto id = radiolink::create_request(database, message, input.at("channel").get<std::string>());
+                response.status = 201;
+                send_json(response, {{"request", id}});
+            } else {
+                const auto id = input.at("request").get<std::string>();
+                if (!input.at("version").is_number_integer()) throw std::invalid_argument("Expected event version");
+                radiolink::append_event(database, id, input.at("version").get<std::int64_t>(), kind, message);
+                send_json(response, {{"request", id}});
+            }
+        } catch (const radiolink::Conflict& error) {
+            response.status = 409;
+            send_json(response, {{"error", error.what()}});
+        } catch (const std::invalid_argument& error) {
+            response.status = 400;
+            send_json(response, {{"error", error.what()}});
+        } catch (const Json::exception&) {
+            response.status = 400;
+            send_json(response, {{"error", "Invalid dispatch entry"}});
+        }
+    });
+}
+
+void serve(const fs::path& database, int port) {
+    const auto station = radiolink::open_station(database);
     const fs::path root = RADIOLINK_WEB_ROOT;
     if (!fs::is_regular_file(root / "build/main.js") || !fs::is_regular_file(root / "build/main.css")) {
         throw std::runtime_error("Dashboard missing. Run npm run build --prefix web first.");
     }
 
     httplib::Server server;
+    server.set_payload_max_length(8192);
     server.set_default_headers({{"X-Content-Type-Options", "nosniff"}});
     server.set_file_extension_and_mimetype_mapping("js", "text/javascript");
     server.set_file_extension_and_mimetype_mapping("opus", "audio/ogg");
     server.set_file_extension_and_mimetype_mapping("bin", "application/octet-stream");
     if (!server.set_mount_point("/", root.string())) throw std::runtime_error("Cannot serve dashboard");
     server.Get("/api/station", [&](const httplib::Request&, httplib::Response& response) {
-        // The store restricts both IDs to ASCII letters, digits, hyphens and underscores.
-        response.set_header("Cache-Control", "no-store");
-        response.set_content("{\"version\":1,\"session\":\"" + station.session +
-                             "\",\"station\":\"" + station.id + "\"}", "application/json");
+        send_json(response, {{"version", 1}, {"session", station.session}, {"station", station.id}});
     });
+    register_dispatch(server, database);
     if (!server.bind_to_port("127.0.0.1", port)) {
         throw std::runtime_error("Cannot bind dashboard on 127.0.0.1:" + std::to_string(port));
     }
@@ -92,7 +143,7 @@ int main(int argc, char** argv) {
             std::cout << "Station " << station.id << " · Session " << station.session << " · " << database << '\n';
         } else if (command == "open" && (options.size() == 1 || (options.size() == 2 && options.contains("--dashboard")))) {
             const int port = options.contains("--dashboard") ? dashboard_port(options.at("--dashboard")) : 8080;
-            serve(radiolink::open_station(database), port);
+            serve(database, port);
         } else {
             throw std::invalid_argument("Invalid command or options");
         }
