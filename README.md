@@ -4,17 +4,36 @@ An offline radio watch dashboard for two operators using CT23-GF1 handhelds.
 
 [Project specification](radiolink-project-spec.md) · [Approved Home UI reference](docs/dashboard-home-v3.png)
 
-## Run the dashboard
+## Run two dispatch stations
 
-Use Node.js, npm and Python 3. Install dependencies once, then run locally.
+On Ubuntu, install the C++20 build dependencies. The dashboard also needs Node.js and npm. The build uses SQLite 3.37 or newer.
 
 ```sh
+sudo apt install build-essential cmake pkg-config libsqlite3-dev libcpp-httplib-dev libgtest-dev
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
+ctest --test-dir build --output-on-failure
 npm ci --prefix web
 npm run build --prefix web
-npm start --prefix web
 ```
 
-Open [127.0.0.1:8080](http://127.0.0.1:8080/). The build checks TypeScript and bundles the UI, fonts and icons. The server only serves local files. No network connection is needed after installation.
+From the repository root, initialize each station once. Use station IDs A and B for the bundled demo so they match the roster and map. Repeating the same command is safe. A different session or station ID for an existing database returns an error.
+
+```sh
+build/radiolink-dispatch init --db state/a.db --session trial-01 --station A
+build/radiolink-dispatch init --db state/b.db --session trial-01 --station B
+```
+
+Run each command in a separate terminal. Stop each service with Ctrl+C.
+
+```sh
+build/radiolink-dispatch open --db state/a.db --dashboard 127.0.0.1:8080
+build/radiolink-dispatch open --db state/b.db --dashboard 127.0.0.1:8081
+```
+
+Open [Outpost A](http://127.0.0.1:8080/) and [Outpost B](http://127.0.0.1:8081/). Each service serves the bundled dashboard on loopback and exposes its database identity at `GET /api/station`. The `state/` directory contains the two databases and their separate clip directories. Home shows the local station and session. The log and playback still use sample data.
+
+For a static preview without the C++ service, use `npm start --prefix web` with Python 3 when port 8080 is free. Both modes run offline after setup.
 
 ## Prototype
 
@@ -22,7 +41,7 @@ Open [127.0.0.1:8080](http://127.0.0.1:8080/). The build checks TypeScript and b
 - Search transcripts and use Save or Pin to add sample entries to the archive. These flags persist in the current browser. The displayed retention periods are design targets.
 - Record requests microphone permission only when clicked. Stop to review the local clip. It stays in memory until reload. The prototype never controls a radio or sends audio to another computer.
 
-The calls use synthetic speech generated with FFmpeg and Flite. The received versions use band-limited audio and simulated noise. The cleaned versions use offline denoising. Transcripts and contact times are sample data. The C++ services, peer sync, live transcription and retention engine are planned.
+The calls use synthetic speech generated with FFmpeg and Flite. The received versions use band-limited audio and simulated noise. The cleaned versions use offline denoising. Transcripts and contact times are sample data. Durable dispatch events, peer sync, live transcription and retention are planned.
 
 ## Terrain
 

@@ -2,7 +2,7 @@
 
 **Version:** 4.0
 **Date:** 01/01/2027
-**Status:** Dashboard prototype available. C++ services and live radio verification pending.
+**Status:** Dashboard and C++ dispatch foundation available. Persistent radio log and live radio verification pending.
 **Owner:** Zayaan B.
 **Equipment:** Ubuntu Linux, C++20, laptop, optional second PC, two Pofung CT23-GF1 FRS handheld radios
 
@@ -10,7 +10,7 @@
 
 Two outposts run a radio watch after the network goes down. The CT23-GF1 radios carry the conversation. Outpost A speaks a request, Outpost B reads it back and the operators resolve any discrepancy. Each station logs the exchange locally and tracks check-ins. The computers exchange records and consented audio after reconnecting.
 
-**Available now** — The [TypeScript dashboard](web/) runs with synthetic speech, a real elevation map and simulated stations. It supports editable links, outage simulation, alternate routing, filtering, transcript search, playback, local bookmarks and pins, and temporary microphone clips. The [README](README.md) describes how to run it and its limits.
+**Available now** — The C++ dispatch service serves the [TypeScript dashboard](web/) on loopback. Each station has its own SQLite identity and clip directory. Home reads the identity from `GET /api/station`. The log uses synthetic calls. The dashboard supports terrain-based routing, outages, filters, transcript search, playback, bookmarks, pins and temporary microphone clips. See the [README](README.md) for setup.
 
 **Target** — Three C++20 tools in one repository. Dispatch serves the dashboard and owns storage and sync. The simulator exercises production sync and fictional relay scenarios. The voice debugger compares the speaker's original utterance with its received copy. All three must work on one laptop with fixtures.
 
@@ -154,15 +154,15 @@ Run speech recognition asynchronously on local hardware. Store the machine text,
 
 Save a versioned manifest with input checksums, device metadata, discontinuities, model and analysis settings, software version and expected diagnostics. Generate diagnostics from the same retained clips used for offline replay. For Opus, decode the stored files before analysis. Keep existing WAV sessions in their original format. Require matching sample ranges, classifications and counts on the same build. Document floating-point tolerances and report the first divergent interval. Distinguish expired content from corrupt or incomplete sessions. Keep the incident timeline available when clips expire.
 
-## 8. Planned CLI
+## 8. Dispatch CLI and planned tools
 
-These examples are acceptance targets for the C++ tools. Use the README for the current browser prototype.
+The dispatch `init` and `open` commands are available. Peer listening, export, import, sync and the other executables are planned.
 
 ```bash
 radiolink-dispatch init --db a.db --session trial-01 --station A
 radiolink-dispatch init --db b.db --session trial-01 --station B
 radiolink-dispatch open --db a.db --dashboard 127.0.0.1:8080
-radiolink-dispatch open --db b.db --dashboard 127.0.0.1:8081 --listen 127.0.0.1:7654
+radiolink-dispatch open --db b.db --dashboard 127.0.0.1:8081
 radiolink-dispatch export --db a.db --out a-bundle/
 radiolink-dispatch import --db b.db --from a-bundle/
 radiolink-dispatch sync --db a.db --peer 127.0.0.1:7654
