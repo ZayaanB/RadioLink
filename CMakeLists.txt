@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(SQLite3 3.37 REQUIRED)
+find_package(nlohmann_json 3.11 REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(HTTP REQUIRED IMPORTED_TARGET cpp-httplib)
 
@@ -14,7 +15,7 @@ target_include_directories(radiolink-store PUBLIC include)
 target_link_libraries(radiolink-store PRIVATE SQLite::SQLite3)
 
 add_executable(radiolink-dispatch apps/dispatch/main.cpp)
-target_link_libraries(radiolink-dispatch PRIVATE radiolink-store PkgConfig::HTTP)
+target_link_libraries(radiolink-dispatch PRIVATE radiolink-store PkgConfig::HTTP nlohmann_json::nlohmann_json)
 target_compile_definitions(radiolink-dispatch PRIVATE
     RADIOLINK_WEB_ROOT="${PROJECT_SOURCE_DIR}/web/public")
 

@@ -1,0 +1,12 @@
+{
+  "source": "USGS 3DEP n47w122",
+  "crs": "EPSG:4269",
+  "width": 1600,
+  "height": 600,
+  "west": -121.972222222,
+  "east": -121.527777778,
+  "north": 46.972222222,
+  "south": 46.805555555,
+  "samples": "elevation.bin",
+  "encoding": "uint16-le-metres"
+}

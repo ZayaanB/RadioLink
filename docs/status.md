@@ -1,6 +1,8 @@
 # Implementation status
 
-**Milestone 1, step 1 complete.** The C++20 dispatch service initializes a versioned SQLite database and clip directory per station. It serves Home on loopback and provides the station and session through `GET /api/station`. Home uses that identity for the local station label and temporary recordings. Next, store requests and read-backs in SQLite and load them into Home.
+**Milestone 1, step 2 complete.** The C++20 dispatch service upgrades existing station databases to schema 2. Home creates requests, records read-backs and saves disputes and confirmations. Each decision references the latest event version. The UI restores the latest exchange from SQLite on load. Next, attach durable microphone clips to dispatch entries.
+
+Verified the C++ and TypeScript builds, eight CTest cases and five routing tests. In Chromium, an isolated service was killed after a 15-bottle request, 50-bottle read-back and dispute. A new browser session restored all three events after restart. A corrected read-back and confirmation survived reload. Both original station databases upgraded successfully. The service uses nlohmann-json 3.11.3 for the API.
 
 Verified with GCC 14.3, CMake 3.28.3, SQLite 3.45.1, cpp-httplib 0.14.3 and GoogleTest 1.14.0. The development packages were extracted under a temporary prefix. Four CTest cases and five routing tests passed. Chromium verified both stations, the map, playback and private database paths. The browser reuses fetched fixture audio to avoid malformed partial responses from the packaged HTTP library.
 

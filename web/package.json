@@ -1,0 +1,19 @@
+{
+  "name": "radiolink-dashboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit --strict --target ES2022 --module ESNext --moduleResolution bundler --lib ES2022,DOM,DOM.Iterable src/main.ts",
+    "build": "npm run check && esbuild src/main.ts --bundle --format=esm --outdir=public/build --loader:.woff=file --loader:.woff2=file --asset-names=fonts/[name]",
+    "start": "python3 -m http.server 8080 --bind 127.0.0.1 --directory public"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.2.0",
+    "@fontsource/ibm-plex-mono": "^5.2.0",
+    "lucide": "^0.544.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "typescript": "~5.9.3"
+  }
+}

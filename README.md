@@ -9,7 +9,7 @@ An offline radio watch dashboard for two operators using CT23-GF1 handhelds.
 On Ubuntu, install the C++20 build dependencies. The dashboard also needs Node.js and npm. The build uses SQLite 3.37 or newer.
 
 ```sh
-sudo apt install build-essential cmake pkg-config libsqlite3-dev libcpp-httplib-dev libgtest-dev
+sudo apt install build-essential cmake pkg-config libsqlite3-dev libcpp-httplib-dev libgtest-dev nlohmann-json3-dev
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 ctest --test-dir build --output-on-failure
@@ -31,17 +31,26 @@ build/radiolink-dispatch open --db state/a.db --dashboard 127.0.0.1:8080
 build/radiolink-dispatch open --db state/b.db --dashboard 127.0.0.1:8081
 ```
 
-Open [Outpost A](http://127.0.0.1:8080/) and [Outpost B](http://127.0.0.1:8081/). Each service serves the bundled dashboard on loopback and exposes its database identity at `GET /api/station`. The `state/` directory contains the two databases and their separate clip directories. Home shows the local station and session. The log and playback still use sample data.
+Open [Outpost A](http://127.0.0.1:8080/) and [Outpost B](http://127.0.0.1:8081/). Each service serves Home on loopback. The `state/` directory contains the two databases and separate clip directories. Opening a version 1 database upgrades it to version 2 automatically.
 
 For a static preview without the C++ service, use `npm start --prefix web` with Python 3 when port 8080 is free. Both modes run offline after setup.
 
-## Prototype
+## Dispatch log
+
+1. On Home, choose **New request**, select a channel and enter the message. Save it to get a station-specific ID such as A-1.
+2. Choose **Log read-back** and enter the other operator's reply. Choose **Dispute** for a mismatch or **Confirm** if the reply is correct.
+3. For a dispute, log a corrected reply and review it again. The history retains the original message, all replies and each decision.
+4. Restart the service with the same database and reload Home. The latest exchange opens automatically. The Logs tab shows older entries.
+
+The service exposes station identity at `GET /api/station` and the event history at `GET /api/requests`. A `POST /api/requests` appends one event. Decisions reference the exact reply reviewed. A stale action returns HTTP 409. Stations keep separate logs until peer exchange is implemented.
+
+## Prototype audio
 
 - Select a station or channel to filter the radio log. Open A-17 and switch between the original request and the read-back. Play either side in Raw or Cleaned mode.
 - Search transcripts and use Save or Pin to add sample entries to the archive. These flags persist in the current browser. The displayed retention periods are design targets.
 - Record requests microphone permission only when clicked. Stop to review the local clip. It stays in memory until reload. The prototype never controls a radio or sends audio to another computer.
 
-The calls use synthetic speech generated with FFmpeg and Flite. The received versions use band-limited audio and simulated noise. The cleaned versions use offline denoising. Transcripts and contact times are sample data. Durable dispatch events, peer sync, live transcription and retention are planned.
+The calls use synthetic speech generated with FFmpeg and Flite. The received versions use band-limited audio and simulated noise. The cleaned versions use offline denoising. Transcripts and contact times are sample data. Peer sync, live transcription and retention are planned.
 
 ## Terrain
 
