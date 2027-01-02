@@ -1,0 +1,5 @@
+/build/
+/state/
+*.db
+*.db-*
+*.db.clips/
